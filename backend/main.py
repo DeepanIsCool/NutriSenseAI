@@ -1,28 +1,26 @@
 """
 NutriSense AI — FastAPI backend entry point.
 
-Boots the ADK-powered agent server alongside custom REST routes
-for the Food & Health hackathon submission.
+REST routes for the photo reader, coach, planner, places and the week.
 """
-
-import os
 
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routes.scan import router as scan_router
-from routes.chat import router as chat_router
-from routes.plan import router as plan_router
-from routes.places import router as places_router
-from routes.dashboard import router as dashboard_router
-
+# Before the route imports: the services read their keys when they are imported.
 load_dotenv()
+
+from routes.scan import router as scan_router  # noqa: E402
+from routes.chat import router as chat_router  # noqa: E402
+from routes.plan import router as plan_router  # noqa: E402
+from routes.places import router as places_router  # noqa: E402
+from routes.dashboard import router as dashboard_router  # noqa: E402
 
 app = FastAPI(
     title="NutriSense AI",
-    description="Food & Health AI Assistant powered by Google ADK + Gemini",
+    description="Reads meal photos with Gemini and keeps a week of meals in Firestore",
     version="1.0.0",
 )
 

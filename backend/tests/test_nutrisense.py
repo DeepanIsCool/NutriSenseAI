@@ -1,116 +1,12 @@
 """
 NutriSense AI — backend test suite.
 
-Covers: nutrition helpers, validators, Gemini mock, Firestore mock,
-        API integration happy path.
-Run: pytest tests/ -v --tb=short
+Covers: nutrition helpers, validators, and the photo, meal log and API happy paths.
+Firebase and Gemini are replaced in conftest.py.
+Run, from the repository root: pytest
 """
 
-import json
-import sys
-import os
-import types
-
 import pytest
-
-# ---------------------------------------------------------------------------
-# Stub heavy external dependencies so tests run without real credentials
-# ---------------------------------------------------------------------------
-
-# Stub firebase_admin
-firebase_stub = types.ModuleType("firebase_admin")
-firebase_stub._apps = {"default": True}
-firebase_stub.initialize_app = lambda *a, **kw: None
-
-firestore_stub = types.ModuleType("firebase_admin.firestore")
-
-
-class _FakeQuery:
-    def where(self, *a, **kw): return self
-    def order_by(self, *a, **kw): return self
-    def limit(self, *a, **kw): return self
-    def stream(self): return iter([])
-
-
-class _FakeCollection:
-    def document(self, key=None):
-        class _Doc:
-            id = "fake_doc_id"
-            def get(self_inner): 
-                class R:
-                    exists = False
-                return R()
-            def set(self_inner, data): pass
-        return _Doc()
-    def where(self, *a, **kw): return _FakeQuery()
-
-
-class _FakeDB:
-    def collection(self, name): return _FakeCollection()
-
-
-firestore_stub.client = lambda: _FakeDB()
-firestore_stub.Query = type("Query", (), {"DESCENDING": "DESCENDING"})()
-
-firebase_stub.firestore = firestore_stub
-credentials_stub = types.ModuleType("firebase_admin.credentials")
-credentials_stub.Certificate = lambda p: None
-credentials_stub.ApplicationDefault = lambda: None
-firebase_stub.credentials = credentials_stub
-
-sys.modules["firebase_admin"] = firebase_stub
-sys.modules["firebase_admin.firestore"] = firestore_stub
-sys.modules["firebase_admin.credentials"] = credentials_stub
-
-# Stub google.generativeai
-genai_stub = types.ModuleType("google.generativeai")
-genai_stub.configure = lambda **kw: None
-
-class _FakeModel:
-    def generate_content(self, *a, **kw):
-        class R:
-            text = json.dumps({
-                "food_name": "Grilled Chicken",
-                "calories": 350,
-                "protein_g": 42.0,
-                "carbs_g": 0.0,
-                "fat_g": 18.0,
-                "allergens": [],
-                "confidence": 0.95,
-            })
-        return R()
-
-genai_stub.GenerativeModel = lambda model: _FakeModel()
-
-types_stub = types.ModuleType("google.generativeai.types")
-
-
-class _HarmCat:
-    HARM_CATEGORY_HARASSMENT = "h"
-    HARM_CATEGORY_HATE_SPEECH = "hs"
-
-
-class _HarmBlock:
-    BLOCK_NONE = "none"
-
-
-types_stub.HarmCategory = _HarmCat()
-types_stub.HarmBlockThreshold = _HarmBlock()
-
-google_stub = types.ModuleType("google")
-google_genai_stub = types.ModuleType("google.generativeai")
-google_genai_stub.configure = lambda **kw: None
-google_genai_stub.GenerativeModel = lambda model: _FakeModel()
-google_genai_stub.types = types_stub
-
-sys.modules.setdefault("google", google_stub)
-sys.modules["google.generativeai"] = google_genai_stub
-sys.modules["google.generativeai.types"] = types_stub
-
-# Ensure backend is on path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-os.environ.setdefault("GEMINI_API_KEY", "test-key")
-os.environ.setdefault("MAPS_API_KEY", "test-maps-key")
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +85,7 @@ def test_analyze_food_image_returns_nutrition():
     """Mocked Gemini Vision call should return structured nutrition dict."""
     fake_image = base64.b64encode(b"fake-image-bytes").decode()
     result = analyze_food_image_tool(fake_image, "image/jpeg")
-    assert result["food_name"] == "Grilled Chicken"
+    assert result["food_name"] == "Stub meal 1"
     assert result["calories"] == 350
     assert isinstance(result["allergens"], list)
     assert 0 <= result["confidence"] <= 1
@@ -221,26 +117,15 @@ def test_get_meal_history_empty():
 # Test 5: Integration — /api/scan happy path (TestClient)
 # ---------------------------------------------------------------------------
 
-from fastapi.testclient import TestClient
-from main import app
 
-client = TestClient(app)
-
-
-def test_health_endpoint():
+def test_health_endpoint(client):
     """Health check must return 200 with status ok."""
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["status"] == "ok"
 
 
-def test_places_rejects_invalid_type():
+def test_places_rejects_invalid_type(client):
     """/api/places must reject unknown place types with 400."""
     resp = client.get("/api/places/?lat=51.5&lng=-0.1&type=casino")
     assert resp.status_code == 400
-
-
-def test_dashboard_rejects_empty_user_id():
-    """/api/dashboard must reject missing user_id."""
-    resp = client.get("/api/dashboard/")
-    assert resp.status_code == 422  # FastAPI validation error

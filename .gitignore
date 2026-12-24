@@ -27,6 +27,7 @@ coverage.xml
 # ── Node / React ────────────────────────────────────────────────────────
 node_modules/
 frontend/build/
+frontend/coverage/
 npm-debug.log*
 yarn-error.log
 .eslintcache

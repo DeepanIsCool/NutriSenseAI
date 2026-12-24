@@ -1,16 +1,16 @@
 """
 /api/plan — Smart meal planner route.
 
-Delegates to planner_agent to generate a 7-day meal plan,
-then persists it to Firestore for the user session.
+Asks Gemini for a 7-day meal plan and stores it in Firestore.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
-from services.gemini import generate_meal_plan_tool
+from services.gemini import MealPlan, generate_meal_plan_tool
 from services.firestore import save_meal_plan_tool
-from utils.validators import validate_user_id, sanitize_string
+from utils.auth import current_user_id
+from utils.validators import sanitize_string
 
 router = APIRouter()
 
@@ -18,7 +18,6 @@ router = APIRouter()
 class PlanRequest(BaseModel):
     """Request body for meal plan generation."""
 
-    user_id: str
     calorie_goal: int = Field(..., ge=800, le=5000)
     cuisine_preference: str = Field(default="balanced", max_length=50)
     budget_usd: float = Field(..., ge=20.0, le=500.0)
@@ -31,25 +30,23 @@ class PlanRequest(BaseModel):
         return sanitize_string(value.strip())
 
 
-class PlanResponse(BaseModel):
-    """Response containing the generated 7-day plan."""
+class PlanResponse(MealPlan):
+    """The seven days, and the id they were stored under."""
 
-    days: list[dict]
     doc_id: str | None = None
 
 
 @router.post("/", response_model=PlanResponse)
-async def generate_plan(body: PlanRequest) -> PlanResponse:
+async def generate_plan(body: PlanRequest, user_id: str = Depends(current_user_id)) -> PlanResponse:
     """
     Generate a personalised 7-day meal plan.
 
     - Validates input ranges (calories 800–5000, budget $20–$500).
-    - Calls Gemini Pro via generate_meal_plan_tool (cached).
+    - Asks Gemini, or reuses the stored plan of the same request.
+    - Refuses a reply that is not seven days of named meals with calories.
     - Saves plan to Firestore.
     - Returns structured day-by-day meal plan.
     """
-    validate_user_id(body.user_id)
-
     try:
         plan = generate_meal_plan_tool(
             calorie_goal=body.calorie_goal,
@@ -60,5 +57,5 @@ async def generate_plan(body: PlanRequest) -> PlanResponse:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Planner error: {exc}") from exc
 
-    save_result = save_meal_plan_tool(body.user_id, plan)
-    return PlanResponse(days=plan.get("days", []), doc_id=save_result.get("doc_id"))
+    save_result = save_meal_plan_tool(user_id, plan)
+    return PlanResponse(**plan, doc_id=save_result.get("doc_id"))

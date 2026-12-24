@@ -1,42 +1,50 @@
 """
 /api/dashboard — Health progress dashboard route.
 
-Aggregates weekly calorie and macro data from Firestore
-for Chart.js visualisation on the frontend.
+Adds up the last seven days of meals from Firestore, one dated entry per day.
 """
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from services.firestore import get_weekly_stats_tool
-from utils.validators import validate_user_id
+from utils.auth import current_user_id
 
 router = APIRouter()
 
 
-class DashboardStats(BaseModel):
-    """Weekly aggregated nutrition statistics."""
+class DayTotal(BaseModel):
+    """What was logged on one local date. 'meals' is 0 when nothing was."""
 
-    daily_calories: list[int]
-    avg_protein: float
-    avg_carbs: float
-    avg_fat: float
-    streak: int
+    date: str
+    meals: int
+    calories: int
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+
+
+class DashboardStats(BaseModel):
+    """Seven days, oldest first, and averages over the days that have meals."""
+
+    days: list[DayTotal]
+    days_logged: int
+    avg_calories: int
+    avg_protein_g: float
+    avg_carbs_g: float
+    avg_fat_g: float
 
 
 @router.get("/", response_model=DashboardStats)
-async def get_dashboard(user_id: str = Query(..., min_length=1, max_length=128)) -> DashboardStats:
-    """
-    Retrieve weekly nutrition stats for the progress dashboard.
-
-    - Validates user_id format.
-    - Aggregates Firestore meal logs for the past 7 days.
-    - Returns daily calories + macro averages + streak count.
-    """
-    validate_user_id(user_id)
-
+async def get_dashboard(
+    user_id: str = Depends(current_user_id),
+    tz_offset_minutes: int = Query(
+        default=0, ge=-840, le=840, description="Minutes the browser's clock is ahead of UTC"
+    ),
+) -> DashboardStats:
+    """Return the user's last seven days, dated in their own time zone."""
     try:
-        stats = get_weekly_stats_tool(user_id)
+        stats = get_weekly_stats_tool(user_id, tz_offset_minutes)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Firestore error: {exc}") from exc
 

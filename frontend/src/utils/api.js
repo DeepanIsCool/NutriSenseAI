@@ -1,100 +1,70 @@
 /**
- * Centralised API client for NutriSense AI backend.
- * All calls go over HTTPS. No plain HTTP endpoints used.
- * @module api
+ * Calls to the NutriSense backend. Every call carries the Firebase ID token of the signed-in
+ * user; the server reads the user from it, so no call sends a user id.
  */
+import { auth } from "./firebaseConfig";
 
 const BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8000/api";
 
-/**
- * Scan a food image and return nutrition estimates.
- * @param {File} imageFile - The food image file to analyse.
- * @param {string} userId - Firebase Auth UID of the current user.
- * @returns {Promise<Object>} Nutrition data including calories and macros.
- */
-export async function scanFoodImage(imageFile, userId) {
-  const formData = new FormData();
-  formData.append("file", imageFile);
-  formData.append("user_id", userId);
+const REASONS = {
+  401: "your sign-in has expired. Sign out and sign in again",
+  413: "it is larger than 5 MB",
+};
 
-  const resp = await fetch(`${BASE_URL}/scan/`, {
-    method: "POST",
-    body: formData,
-  });
-  if (!resp.ok) throw new Error(`Scan failed: ${resp.status}`);
-  return resp.json();
+async function call(path, init, failure) {
+  const token = await auth.currentUser?.getIdToken();
+  let reply;
+  try {
+    reply = await fetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: { ...init?.headers, Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new Error(`${failure}: the server did not answer.`);
+  }
+  if (!reply.ok) throw new Error(`${failure}: ${REASONS[reply.status] ?? `the server answered ${reply.status}`}.`);
+  return reply.json();
 }
 
-/**
- * Send a message to the AI diet coach.
- * @param {string} userId - Firebase Auth UID.
- * @param {string} message - User's question (max 500 chars).
- * @param {string} userGoal - Health goal string.
- * @param {string} dietaryRestrictions - Comma-separated restrictions.
- * @returns {Promise<Object>} Coach reply and context metadata.
- */
-export async function chatWithCoach(userId, message, userGoal, dietaryRestrictions) {
-  const resp = await fetch(`${BASE_URL}/chat/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      user_id: userId,
-      message: message.slice(0, 500),
-      user_goal: userGoal,
-      dietary_restrictions: dietaryRestrictions,
-    }),
-  });
-  if (!resp.ok) throw new Error(`Chat failed: ${resp.status}`);
-  return resp.json();
+const post = (path, body, failure) =>
+  call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, failure);
+
+/** Send a meal photo; the reading that comes back is already stored in the week. */
+export function scanFoodImage(photo) {
+  const body = new FormData();
+  body.append("file", photo);
+  return call("/scan/", { method: "POST", body }, "The photo could not be read");
 }
 
-/**
- * Generate a 7-day meal plan.
- * @param {string} userId - Firebase Auth UID.
- * @param {number} calorieGoal - Daily calorie target (800–5000).
- * @param {string} cuisinePreference - Preferred cuisine.
- * @param {number} budgetUsd - Weekly food budget.
- * @param {string} dietaryRestrictions - Comma-separated restrictions.
- * @returns {Promise<Object>} Meal plan with 7 days of meals.
- */
-export async function generateMealPlan(userId, calorieGoal, cuisinePreference, budgetUsd, dietaryRestrictions) {
-  const resp = await fetch(`${BASE_URL}/plan/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      user_id: userId,
+/** Ask the coach. The server adds the last five meals to the question. */
+export const chatWithCoach = (message, userGoal, dietaryRestrictions) =>
+  post(
+    "/chat/",
+    { message: message.slice(0, 500), user_goal: userGoal, dietary_restrictions: dietaryRestrictions },
+    "The coach could not answer"
+  );
+
+/** Ask for a seven-day plan. */
+export const generateMealPlan = (calorieGoal, cuisinePreference, budgetUsd, dietaryRestrictions) =>
+  post(
+    "/plan/",
+    {
       calorie_goal: calorieGoal,
       cuisine_preference: cuisinePreference,
       budget_usd: budgetUsd,
       dietary_restrictions: dietaryRestrictions,
-    }),
-  });
-  if (!resp.ok) throw new Error(`Plan failed: ${resp.status}`);
-  return resp.json();
-}
+    },
+    "The plan could not be made"
+  );
 
-/**
- * Find healthy places near a coordinate.
- * @param {number} lat - User latitude.
- * @param {number} lng - User longitude.
- * @param {string} type - Place type: restaurant | grocery_or_supermarket | gym.
- * @returns {Promise<Array>} List of nearby places with ratings.
- */
-export async function findNearbyPlaces(lat, lng, type = "restaurant") {
-  const params = new URLSearchParams({ lat, lng, type });
-  const resp = await fetch(`${BASE_URL}/places/?${params}`);
-  if (!resp.ok) throw new Error(`Places failed: ${resp.status}`);
-  return resp.json();
-}
+/** Places of one type near a point: restaurant, grocery_store or gym. */
+export const findNearbyPlaces = (lat, lng, type = "restaurant") =>
+  call(`/places/?${new URLSearchParams({ lat, lng, type })}`, undefined, "The search failed");
 
-/**
- * Fetch weekly dashboard stats for the current user.
- * @param {string} userId - Firebase Auth UID.
- * @returns {Promise<Object>} Weekly calories, macros, and streak.
- */
-export async function fetchDashboardStats(userId) {
-  const params = new URLSearchParams({ user_id: userId });
-  const resp = await fetch(`${BASE_URL}/dashboard/?${params}`);
-  if (!resp.ok) throw new Error(`Dashboard failed: ${resp.status}`);
-  return resp.json();
-}
+/** Seven dated days ending today, in the browser's own time zone. */
+export const fetchWeek = () =>
+  call(
+    `/dashboard/?${new URLSearchParams({ tz_offset_minutes: -new Date().getTimezoneOffset() })}`,
+    undefined,
+    "The week could not be loaded"
+  );

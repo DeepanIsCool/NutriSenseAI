@@ -1,8 +1,9 @@
 """
 Input validation and sanitisation utilities.
 
-Called by every route handler before data reaches Gemini or Firestore
-(Security pillar — validate and sanitize ALL user inputs).
+The chat and plan routes pass free text through sanitize_string before it
+reaches Gemini or Firestore. No route calls validate_user_id any more: the
+user id comes from the verified sign-in token (utils/auth.py).
 """
 
 import re

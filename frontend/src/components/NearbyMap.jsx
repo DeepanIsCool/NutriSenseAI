@@ -1,145 +1,131 @@
-/**
- * NearbyMap — shows healthy restaurants, grocery stores, and gyms on a Google Map.
- * Uses Google Maps JS API Loader + Places API via backend proxy.
- * Fully keyboard-navigable with ARIA labels.
- * @module components/NearbyMap
- */
-
-import React, { useState, useEffect, useRef, useCallback } from "react";
+/** Restaurants, grocery stores and gyms near the visitor: a list, and a map when a key allows one. */
+import React, { useEffect, useRef, useState } from "react";
 import { Loader } from "@googlemaps/js-api-loader";
 import { usePlaces } from "../hooks/usePlaces";
+import ErrorLine from "./ErrorLine";
 
-const PLACE_TYPES = [
-  { value: "restaurant", label: "🍽 Restaurants" },
-  { value: "grocery_or_supermarket", label: "🛒 Grocery Stores" },
-  { value: "gym", label: "🏋️ Gyms" },
+const TYPES = [
+  { value: "restaurant", label: "Restaurants" },
+  { value: "grocery_store", label: "Grocery stores" },
+  { value: "gym", label: "Gyms" },
 ];
 
-/**
- * NearbyMap component.
- * Renders a Google Map centred on the user's location,
- * with pins for nearby healthy places.
- *
- * @returns {JSX.Element}
- */
-function NearbyMap() {
-  const mapRef = useRef(null);
-  const mapInstanceRef = useRef(null);
-  const markersRef = useRef([]);
-  const [placeType, setPlaceType] = useState("restaurant");
-  const [location, setLocation] = useState(null);
-  const [geoError, setGeoError] = useState(null);
-  const { places, loading, error, searchNearby } = usePlaces();
+/** The map with one marker per place, each at the place's own position. */
+function PlacesMap({ here, places }) {
+  const holder = useRef(null);
+  const markers = useRef([]);
+  const [map, setMap] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const apiKey = process.env.REACT_APP_MAPS_API_KEY;
 
-  /** Load Google Maps and initialise the map instance. */
   useEffect(() => {
-    const loader = new Loader({
-      apiKey: process.env.REACT_APP_MAPS_API_KEY || "",
-      version: "weekly",
-    });
+    if (!apiKey) return undefined;
+    let open = true;
+    // Google calls this when it refuses the key; the map would otherwise show its own error box.
+    window.gm_authFailure = () => open && setFailed(true);
+    new Loader({ apiKey, version: "weekly" })
+      .load()
+      .then(() => {
+        if (open && holder.current) setMap(new window.google.maps.Map(holder.current, { zoom: 14, center: here }));
+      })
+      .catch(() => open && setFailed(true));
+    return () => {
+      open = false;
+    };
+    // The map is made once; the effect below moves it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiKey]);
 
-    loader.load().then(() => {
-      if (mapRef.current && !mapInstanceRef.current) {
-        mapInstanceRef.current = new window.google.maps.Map(mapRef.current, {
-          zoom: 14,
-          center: { lat: 37.7749, lng: -122.4194 },
-        });
-      }
-    });
-  }, []);
-
-  /** Request geolocation, then trigger nearby search. */
-  const handleLocate = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGeoError("Geolocation not supported by your browser.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        const { latitude, longitude } = coords;
-        setLocation({ lat: latitude, lng: longitude });
-        if (mapInstanceRef.current) {
-          mapInstanceRef.current.setCenter({ lat: latitude, lng: longitude });
-        }
-        searchNearby(latitude, longitude, placeType);
-      },
-      () => setGeoError("Could not retrieve your location.")
-    );
-  }, [placeType, searchNearby]);
-
-  /** Re-search when place type changes. */
   useEffect(() => {
-    if (location) searchNearby(location.lat, location.lng, placeType);
-  }, [placeType]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /** Drop map markers for each place result. */
-  useEffect(() => {
-    if (!mapInstanceRef.current) return;
-    markersRef.current.forEach((m) => m.setMap(null));
-    markersRef.current = [];
-
-    places.forEach((place) => {
-      if (!place.maps_url) return;
-      const marker = new window.google.maps.Marker({
-        position: mapInstanceRef.current.getCenter(),
-        map: mapInstanceRef.current,
-        title: place.name,
-      });
-      markersRef.current.push(marker);
+    if (!map) return;
+    markers.current.forEach((marker) => marker.setMap(null));
+    const bounds = new window.google.maps.LatLngBounds();
+    bounds.extend(here);
+    markers.current = places.map((place) => {
+      const position = { lat: place.lat, lng: place.lng };
+      bounds.extend(position);
+      return new window.google.maps.Marker({ map, position, title: place.name });
     });
-  }, [places]);
+    if (places.length) map.fitBounds(bounds);
+    else map.setCenter(here);
+  }, [map, here, places]);
 
-  return (
-    <section aria-labelledby="map-heading" className="card">
-      <h2 id="map-heading">📍 Healthy Places Near Me</h2>
-
-      <div role="group" aria-label="Filter place type" style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem", flexWrap: "wrap" }}>
-        {PLACE_TYPES.map(({ value, label }) => (
-          <button
-            key={value}
-            onClick={() => setPlaceType(value)}
-            aria-pressed={placeType === value}
-            className={`btn-filter ${placeType === value ? "active" : ""}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <button onClick={handleLocate} disabled={loading} aria-busy={loading} className="btn-primary">
-        {loading ? "Searching…" : "Find Near Me"}
-      </button>
-
-      {(geoError || error) && (
-        <p role="alert" className="error-msg">{geoError || error}</p>
-      )}
-
-      <div
-        ref={mapRef}
-        role="application"
-        aria-label="Google Map showing healthy places near you"
-        style={{ width: "100%", height: "320px", marginTop: "1rem", borderRadius: "8px" }}
-      />
-
-      {places.length > 0 && (
-        <ul aria-label="List of nearby healthy places" style={{ marginTop: "1rem", padding: 0, listStyle: "none" }}>
-          {places.map((place, i) => (
-            <li key={i} style={{ marginBottom: "0.5rem" }}>
-              <a
-                href={place.maps_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open ${place.name} in Google Maps`}
-              >
-                <strong>{place.name}</strong>
-              </a>{" "}
-              ⭐ {place.rating} — <small>{place.address}</small>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  if (!apiKey) return <p className="aside">The map needs a Google Maps key, which this build does not have.</p>;
+  if (failed) return <p className="aside">The map could not be loaded. The list still works.</p>;
+  return <div ref={holder} className="map" role="region" aria-label="Map of the places in the list" />;
 }
 
-export default NearbyMap;
+export default function NearbyMap() {
+  const [type, setType] = useState("restaurant");
+  const [here, setHere] = useState(null);
+  const [asking, setAsking] = useState(false);
+  const [locationError, setLocationError] = useState(null);
+  const { places, loading, error, searchNearby } = usePlaces();
+
+  const locate = () => {
+    setLocationError(null);
+    if (!navigator.geolocation) {
+      setLocationError("This browser cannot share a location.");
+      return;
+    }
+    setAsking(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const position = { lat: coords.latitude, lng: coords.longitude };
+        setAsking(false);
+        setHere(position);
+        searchNearby(position.lat, position.lng, type);
+      },
+      () => {
+        setAsking(false);
+        setLocationError("Your location was not shared. Allow it in the browser and try again.");
+      }
+    );
+  };
+
+  const pick = (value) => {
+    setType(value);
+    if (here) searchNearby(here.lat, here.lng, value);
+  };
+
+  return (
+    <div className="nearby">
+      <h1 tabIndex={-1}>Places near you</h1>
+      <fieldset className="types">
+        <legend>Look for</legend>
+        {TYPES.map(({ value, label }) => (
+          <label key={value}>
+            <input type="radio" name="type" checked={type === value} onChange={() => pick(value)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <button type="button" className="main-action" onClick={locate} disabled={asking}>
+        {asking ? "Finding you…" : "Use my location"}
+      </button>
+      <p className="aside">Your location goes through this app’s server to Google Places for the search.</p>
+      <ErrorLine error={locationError} />
+      <ErrorLine error={error} onRetry={() => searchNearby(here.lat, here.lng, type)} />
+      <div className="nearby-results">
+        <div aria-live="polite" aria-busy={loading}>
+          {loading && <p className="wait">Searching…</p>}
+          {!loading && places?.length === 0 && <p>Google lists none within two kilometres.</p>}
+          {places?.length > 0 && (
+            <ul className="places">
+              {places.map((place) => (
+                <li key={place.maps_url}>
+                  <a href={place.maps_url} target="_blank" rel="noopener noreferrer">
+                    {place.name}
+                  </a>
+                  <span>{place.rating === null ? "No ratings yet" : `Rated ${place.rating} of 5`}</span>
+                  <span>{place.address}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {here && places && <PlacesMap here={here} places={places} />}
+      </div>
+    </div>
+  );
+}

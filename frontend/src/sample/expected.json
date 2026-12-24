@@ -1,0 +1,225 @@
+{
+  "now_utc": "2026-12-24T09:00:00Z",
+  "tz_offset_minutes": 330,
+  "readings": {
+    "breakfast": {
+      "food_name": "Two rotis, two eggs and tea",
+      "calories": 490,
+      "protein_g": 24.6,
+      "carbs_g": 53.7,
+      "fat_g": 19.3,
+      "allergens": [
+        "egg",
+        "milk",
+        "wheat"
+      ]
+    },
+    "curd_banana": {
+      "food_name": "Curd and a banana",
+      "calories": 227,
+      "protein_g": 8.2,
+      "carbs_g": 36.3,
+      "fat_g": 6.9,
+      "allergens": [
+        "milk"
+      ]
+    },
+    "egg_rice": {
+      "food_name": "Rice, dal and a boiled egg",
+      "calories": 556,
+      "protein_g": 25.2,
+      "carbs_g": 87.1,
+      "fat_g": 11.4,
+      "allergens": [
+        "egg",
+        "mustard"
+      ]
+    },
+    "chickpea_roti": {
+      "food_name": "Two rotis, chickpeas and curd",
+      "calories": 648,
+      "protein_g": 27.2,
+      "carbs_g": 90.3,
+      "fat_g": 20.9,
+      "allergens": [
+        "milk",
+        "mustard",
+        "wheat"
+      ]
+    },
+    "fish_rice": {
+      "food_name": "Fish, potato and rice",
+      "calories": 638,
+      "protein_g": 34.7,
+      "carbs_g": 78.0,
+      "fat_g": 19.3,
+      "allergens": [
+        "fish",
+        "mustard"
+      ]
+    },
+    "rajma_rice": {
+      "food_name": "Rajma and rice",
+      "calories": 611,
+      "protein_g": 22.7,
+      "carbs_g": 114.3,
+      "fat_g": 6.6,
+      "allergens": [
+        "milk"
+      ]
+    },
+    "chicken_roti": {
+      "food_name": "Chicken, two rotis and spinach",
+      "calories": 559,
+      "protein_g": 50.3,
+      "carbs_g": 45.5,
+      "fat_g": 19.2,
+      "allergens": [
+        "mustard",
+        "wheat"
+      ]
+    },
+    "banana_peanuts": {
+      "food_name": "Banana and peanuts",
+      "calories": 275,
+      "protein_g": 9.0,
+      "carbs_g": 31.8,
+      "fat_g": 15.2,
+      "allergens": [
+        "peanut"
+      ]
+    }
+  },
+  "week": {
+    "days": [
+      {
+        "date": "2026-12-18",
+        "meals": 3,
+        "calories": 1694,
+        "protein_g": 77.0,
+        "carbs_g": 231.1,
+        "fat_g": 51.6
+      },
+      {
+        "date": "2026-12-19",
+        "meals": 4,
+        "calories": 1699,
+        "protein_g": 102.2,
+        "carbs_g": 191.6,
+        "fat_g": 60.6
+      },
+      {
+        "date": "2026-12-20",
+        "meals": 4,
+        "calories": 1932,
+        "protein_g": 81.5,
+        "carbs_g": 286.9,
+        "fat_g": 52.5
+      },
+      {
+        "date": "2026-12-21",
+        "meals": 0,
+        "calories": 0,
+        "protein_g": 0.0,
+        "carbs_g": 0.0,
+        "fat_g": 0.0
+      },
+      {
+        "date": "2026-12-22",
+        "meals": 4,
+        "calories": 2051,
+        "protein_g": 95.5,
+        "carbs_g": 253.8,
+        "fat_g": 74.7
+      },
+      {
+        "date": "2026-12-23",
+        "meals": 4,
+        "calories": 2298,
+        "protein_g": 132.3,
+        "carbs_g": 291.5,
+        "fat_g": 64.4
+      },
+      {
+        "date": "2026-12-24",
+        "meals": 2,
+        "calories": 1046,
+        "protein_g": 49.8,
+        "carbs_g": 140.8,
+        "fat_g": 30.7
+      }
+    ],
+    "days_logged": 6,
+    "avg_calories": 1787,
+    "avg_protein_g": 89.7,
+    "avg_carbs_g": 232.6,
+    "avg_fat_g": 55.8
+  },
+  "added": "fish_rice",
+  "week_after_adding": {
+    "days": [
+      {
+        "date": "2026-12-18",
+        "meals": 3,
+        "calories": 1694,
+        "protein_g": 77.0,
+        "carbs_g": 231.1,
+        "fat_g": 51.6
+      },
+      {
+        "date": "2026-12-19",
+        "meals": 4,
+        "calories": 1699,
+        "protein_g": 102.2,
+        "carbs_g": 191.6,
+        "fat_g": 60.6
+      },
+      {
+        "date": "2026-12-20",
+        "meals": 4,
+        "calories": 1932,
+        "protein_g": 81.5,
+        "carbs_g": 286.9,
+        "fat_g": 52.5
+      },
+      {
+        "date": "2026-12-21",
+        "meals": 0,
+        "calories": 0,
+        "protein_g": 0.0,
+        "carbs_g": 0.0,
+        "fat_g": 0.0
+      },
+      {
+        "date": "2026-12-22",
+        "meals": 4,
+        "calories": 2051,
+        "protein_g": 95.5,
+        "carbs_g": 253.8,
+        "fat_g": 74.7
+      },
+      {
+        "date": "2026-12-23",
+        "meals": 4,
+        "calories": 2298,
+        "protein_g": 132.3,
+        "carbs_g": 291.5,
+        "fat_g": 64.4
+      },
+      {
+        "date": "2026-12-24",
+        "meals": 3,
+        "calories": 1684,
+        "protein_g": 84.5,
+        "carbs_g": 218.8,
+        "fat_g": 50.0
+      }
+    ],
+    "days_logged": 6,
+    "avg_calories": 1893,
+    "avg_protein_g": 95.5,
+    "avg_carbs_g": 245.6,
+    "avg_fat_g": 59.0
+  },
+  "coach_prompt_after_adding": "User goal: maintain weight\nDietary restrictions: none\nRecent meals: Fish, potato and rice; Rice, dal and a boiled egg; Two rotis, two eggs and tea; Fish, potato and rice; Chicken, two rotis and spinach\nQuestion: What should I eat for dinner?\n\nGive specific, actionable nutrition advice in under 200 words. Reference the user's actual data. Do not give generic tips."
+}

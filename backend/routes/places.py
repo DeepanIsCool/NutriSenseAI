@@ -1,24 +1,27 @@
 """
-/api/places — Nearby healthy food finder route.
+/api/places: restaurants, grocery stores and gyms near a point.
 
-Calls Google Places API (New) via places_agent tool.
-Results are cached and debounced at the service level.
+Calls Google Places API (New) through services/maps.py. Nothing is cached.
 """
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from services.maps import find_nearby_healthy_places_tool
+from services.maps import PLACE_TYPES, find_nearby_places_tool
+from utils.auth import current_user_id
 
-router = APIRouter()
+# Each search is billed to the owner's Maps key, so it needs a signed-in user too.
+router = APIRouter(dependencies=[Depends(current_user_id)])
 
 
 class PlaceResult(BaseModel):
-    """A single nearby place result."""
+    """A single nearby place. 'rating' is null when Google has no ratings for it."""
 
     name: str
     address: str
-    rating: float
+    rating: float | None
+    lat: float
+    lng: float
     maps_url: str
 
 
@@ -27,21 +30,20 @@ async def find_nearby(
     lat: float = Query(..., ge=-90, le=90, description="User latitude"),
     lng: float = Query(..., ge=-180, le=180, description="User longitude"),
     radius: int = Query(default=2000, ge=100, le=10000, description="Search radius metres"),
-    type: str = Query(default="restaurant", description="Place type: restaurant | grocery_or_supermarket | gym"),
+    type: str = Query(default="restaurant", description="restaurant | grocery_store | gym"),
 ) -> list[PlaceResult]:
     """
-    Find healthy restaurants, grocery stores, or gyms near the user.
+    Find places of one type near the user.
 
     - Validates coordinate ranges server-side.
     - Calls Places API (New) Nearby Search.
-    - Returns top 10 results ranked by rating.
+    - Returns up to 10 results, most popular first.
     """
-    allowed_types = {"restaurant", "grocery_or_supermarket", "gym"}
-    if type not in allowed_types:
-        raise HTTPException(status_code=400, detail=f"type must be one of {allowed_types}")
+    if type not in PLACE_TYPES:
+        raise HTTPException(status_code=400, detail=f"type must be one of {', '.join(PLACE_TYPES)}")
 
     try:
-        places = find_nearby_healthy_places_tool(
+        places = find_nearby_places_tool(
             latitude=lat,
             longitude=lng,
             radius_meters=radius,
@@ -50,4 +52,6 @@ async def find_nearby(
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Places API error: {exc}") from exc
 
-    return [PlaceResult(**p) for p in places if "error" not in p]
+    if places and "error" in places[0]:
+        raise HTTPException(status_code=503, detail=places[0]["error"])
+    return [PlaceResult(**p) for p in places]

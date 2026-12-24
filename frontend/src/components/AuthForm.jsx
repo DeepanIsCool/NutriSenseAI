@@ -1,112 +1,75 @@
-/**
- * AuthForm — Firebase email/password sign-in and sign-up.
- * Security: never stores credentials locally; uses Firebase Auth tokens.
- * Accessibility: all inputs labelled, errors announced via aria-live.
- * @module components/AuthForm
- */
+/** Email and password sign-in through Firebase Auth. Nothing typed here is stored by the app. */
+import React, { useState } from "react";
+import ErrorLine from "./ErrorLine";
 
-import React, { useState, useCallback } from "react";
-import { useAuth } from "../hooks/useAuth";
+const REASONS = {
+  "auth/invalid-credential": "That email and password do not match an account.",
+  "auth/wrong-password": "That email and password do not match an account.",
+  "auth/user-not-found": "That email and password do not match an account.",
+  "auth/email-already-in-use": "There is already an account with this email. Sign in instead.",
+  "auth/weak-password": "Use a password of at least 6 characters.",
+  "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
+  "auth/network-request-failed": "The sign-in service did not answer. Check your connection.",
+};
 
-/**
- * AuthForm component.
- * Toggles between sign-in and sign-up modes.
- *
- * @returns {JSX.Element}
- */
-function AuthForm() {
-  const [isSignUp, setIsSignUp] = useState(false);
+export default function AuthForm({ signIn, signUp }) {
+  const [isNew, setIsNew] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [authError, setAuthError] = useState(null);
+  const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const { signIn, signUp } = useAuth();
 
-  /** Handle form submission for both sign-in and sign-up. */
-  const handleSubmit = useCallback(
-    async (e) => {
-      e.preventDefault();
-      setAuthError(null);
-      setLoading(true);
-      try {
-        if (isSignUp) {
-          await signUp(email, password);
-        } else {
-          await signIn(email, password);
-        }
-      } catch (err) {
-        setAuthError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [email, password, isSignUp, signIn, signUp]
-  );
+  const submit = async (event) => {
+    event.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      await (isNew ? signUp : signIn)(email, password);
+    } catch (err) {
+      setError(REASONS[err.code] ?? `The sign-in failed (${err.code ?? err.message}).`);
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  const name = isNew ? "Create account" : "Sign in";
   return (
-    <main className="auth-container" style={{ maxWidth: "400px", margin: "4rem auto", padding: "2rem" }}>
-      <h1 style={{ marginBottom: "0.5rem" }}>🥗 NutriSense AI</h1>
-      <p style={{ color: "#666", marginBottom: "2rem" }}>
-        Food & Health App — Meal Intelligence Assistant
-      </p>
-
-      <h2>{isSignUp ? "Create Account" : "Sign In"}</h2>
-
-      {authError && (
-        <p role="alert" aria-live="assertive" className="error-msg">
-          {authError}
-        </p>
-      )}
-
-      <form onSubmit={handleSubmit} aria-label={isSignUp ? "Sign up form" : "Sign in form"}>
-        <div className="form-group">
-          <label htmlFor="email-input">Email address</label>
+    <div className="sign-in">
+      <h1>{name}</h1>
+      <form onSubmit={submit}>
+        <label>
+          Email
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        </label>
+        <label>
+          Password
           <input
-            id="email-input"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            aria-required="true"
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="password-input">Password</label>
-          <input
-            id="password-input"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             minLength={6}
-            autoComplete={isSignUp ? "new-password" : "current-password"}
-            aria-required="true"
+            autoComplete={isNew ? "new-password" : "current-password"}
           />
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading}
-          aria-busy={loading}
-          className="btn-primary"
-          style={{ width: "100%", marginTop: "1rem" }}
-        >
-          {loading ? "Please wait…" : isSignUp ? "Create Account" : "Sign In"}
+        </label>
+        <ErrorLine error={error} />
+        <button type="submit" className="main-action" disabled={loading}>
+          {loading ? "Please wait…" : name}
         </button>
       </form>
-
       <button
-        onClick={() => setIsSignUp((prev) => !prev)}
-        className="btn-link"
-        style={{ marginTop: "1rem", display: "block", textAlign: "center" }}
-        aria-label={isSignUp ? "Switch to sign in" : "Switch to create account"}
+        type="button"
+        className="quiet"
+        onClick={() => {
+          setIsNew(!isNew);
+          setError(null);
+        }}
       >
-        {isSignUp ? "Already have an account? Sign in" : "New here? Create account"}
+        {isNew ? "I have an account" : "I need an account"}
       </button>
-    </main>
+      <p className="aside">
+        No account yet? <a href="?sample">Look at a sample week first</a>.
+      </p>
+    </div>
   );
 }
-
-export default AuthForm;
