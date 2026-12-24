@@ -1,17 +1,17 @@
 /**
- * useAuth — Firebase Auth state hook.
+ * useAuth: Firebase Auth state hook.
  * Provides current user and sign-in/out helpers.
  * @module hooks/useAuth
  */
 
 import { useState, useEffect } from "react";
 import {
-  getAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
 } from "firebase/auth";
+import { auth } from "../utils/firebaseConfig";
 
 /**
  * Custom hook that exposes Firebase Auth state and helpers.
@@ -20,7 +20,6 @@ import {
 export function useAuth() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const auth = getAuth();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -28,7 +27,7 @@ export function useAuth() {
       setLoading(false);
     });
     return unsubscribe;
-  }, [auth]);
+  }, []);
 
   /**
    * Sign in an existing user.

@@ -5,17 +5,18 @@ Uses Firebase Admin SDK with service-account credentials loaded
 from environment variables (Security pillar — no hardcoded secrets).
 """
 
-import json
 import os
-from datetime import datetime
-from typing import Any
+from datetime import datetime, timezone
 
 import firebase_admin
 from firebase_admin import credentials, firestore
 
+from utils.week import week_start_utc, week_summary
+
 # ---------------------------------------------------------------------------
 # Initialise Firebase Admin SDK (idempotent)
 # ---------------------------------------------------------------------------
+
 
 def _init_firebase() -> None:
     """Initialise Firebase Admin SDK if not already initialised."""
@@ -32,6 +33,12 @@ def _init_firebase() -> None:
 
 _init_firebase()
 _db = firestore.client()
+
+
+def _utc_now() -> str:
+    """The current time as it is stored: ISO, UTC, no zone suffix."""
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+
 
 # ---------------------------------------------------------------------------
 # Cache helpers
@@ -65,7 +72,7 @@ def set_cached_result(cache_key: str, data: dict) -> None:
         data: Result dict to store.
     """
     _db.collection(_CACHE_COLLECTION).document(cache_key).set(
-        {"data": data, "cached_at": datetime.utcnow().isoformat()}
+        {"data": data, "cached_at": _utc_now()}
     )
 
 
@@ -91,7 +98,7 @@ def save_meal_log_tool(user_id: str, meal_data: dict) -> dict:
     payload = {
         **meal_data,
         "user_id": user_id,
-        "logged_at": datetime.utcnow().isoformat(),
+        "logged_at": _utc_now(),
     }
     doc_ref.set(payload)
     return {"doc_id": doc_ref.id, "status": "saved"}
@@ -141,50 +148,31 @@ def save_meal_plan_tool(user_id: str, plan_data: dict) -> dict:
         {
             **plan_data,
             "user_id": user_id,
-            "created_at": datetime.utcnow().isoformat(),
+            "created_at": _utc_now(),
         }
     )
     return {"doc_id": doc_ref.id, "status": "saved"}
 
 
-def get_weekly_stats_tool(user_id: str) -> dict:
+def get_weekly_stats_tool(
+    user_id: str, tz_offset_minutes: int = 0, now_utc: datetime | None = None
+) -> dict:
     """
-    Aggregate weekly calorie and macro totals from meal logs.
+    Add up the last seven days of meals.
 
     Args:
         user_id: Firebase Auth UID of the user.
+        tz_offset_minutes: Minutes the user's clock is ahead of UTC.
+        now_utc: The current time; tests pass a fixed one.
 
     Returns:
-        dict with daily_calories list, avg_protein, avg_carbs, avg_fat, streak.
+        The week as described in utils.week.week_summary.
     """
-    from datetime import timedelta  # noqa: PLC0415
-
-    seven_days_ago = (datetime.utcnow() - timedelta(days=7)).isoformat()
+    now_utc = now_utc or datetime.now(timezone.utc)
     docs = (
         _db.collection(_MEALS_COLLECTION)
         .where("user_id", "==", user_id)
-        .where("logged_at", ">=", seven_days_ago)
+        .where("logged_at", ">=", week_start_utc(now_utc, tz_offset_minutes).isoformat())
         .stream()
     )
-    meals = [d.to_dict() for d in docs]
-
-    daily: dict[str, dict] = {}
-    for meal in meals:
-        day = meal.get("logged_at", "")[:10]
-        if day not in daily:
-            daily[day] = {"calories": 0, "protein": 0, "carbs": 0, "fat": 0}
-        daily[day]["calories"] += meal.get("calories", 0)
-        daily[day]["protein"] += meal.get("protein_g", 0)
-        daily[day]["carbs"] += meal.get("carbs_g", 0)
-        daily[day]["fat"] += meal.get("fat_g", 0)
-
-    days_list = sorted(daily.values(), key=lambda x: x)
-    total = len(days_list) or 1
-
-    return {
-        "daily_calories": [d["calories"] for d in days_list],
-        "avg_protein": round(sum(d["protein"] for d in days_list) / total, 1),
-        "avg_carbs": round(sum(d["carbs"] for d in days_list) / total, 1),
-        "avg_fat": round(sum(d["fat"] for d in days_list) / total, 1),
-        "streak": len(daily),
-    }
+    return week_summary([d.to_dict() for d in docs], now_utc, tz_offset_minutes)

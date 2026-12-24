@@ -1,51 +1,40 @@
 """
 /api/scan — Food photo scanner route.
 
-Accepts a base64-encoded image, delegates to scan_agent via ADK,
-and returns structured nutrition data.
+Accepts an uploaded photo, sends it to Gemini through services/gemini.py,
+stores the reading and returns it.
 """
 
 import base64
-from io import BytesIO
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
-from services.gemini import analyze_food_image_tool
+from services.gemini import MealReading, analyze_food_image_tool
 from services.firestore import save_meal_log_tool
-from utils.validators import validate_user_id, sanitize_string
+from utils.auth import current_user_id
 
 router = APIRouter()
 
 
-class ScanResponse(BaseModel):
-    """Structured response from food image analysis."""
+class ScanResponse(MealReading):
+    """The reading, and the id it was stored under."""
 
-    food_name: str
-    calories: int
-    protein_g: float
-    carbs_g: float
-    fat_g: float
-    allergens: list[str]
-    confidence: float
     doc_id: str | None = None
 
 
 @router.post("/", response_model=ScanResponse)
 async def scan_food(
     file: UploadFile = File(...),
-    user_id: str = Form(...),
+    user_id: str = Depends(current_user_id),
 ) -> ScanResponse:
     """
     Analyse a food photo and return nutrition estimates.
 
-    - Validates user_id and file type.
-    - Calls Gemini Vision via ADK scan_agent tool.
+    - Checks the file type and size.
+    - Sends the photo to Gemini, or reuses the stored reading of the same photo.
     - Persists result to Firestore meal log.
     - Returns structured nutrition data.
     """
-    validate_user_id(user_id)
-
     allowed_types = {"image/jpeg", "image/png", "image/webp"}
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Unsupported image type.")

@@ -1,44 +1,31 @@
-/**
- * usePlaces — hook for Google Places nearby search with debounce.
- * Debounces geolocation calls to avoid redundant Places API requests (Efficiency pillar).
- * @module hooks/usePlaces
- */
-
-import { useState, useCallback, useRef } from "react";
+/** Searches for places, waiting a moment so quick changes of type make one request. */
+import { useCallback, useEffect, useRef, useState } from "react";
 import { findNearbyPlaces } from "../utils/api";
 
-const DEBOUNCE_MS = 600;
+const PAUSE_MS = 400;
 
-/**
- * Hook for fetching nearby healthy places with built-in debounce.
- * @returns {{ places, loading, error, searchNearby }}
- */
 export function usePlaces() {
-  const [places, setPlaces] = useState([]);
+  const [places, setPlaces] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const timerRef = useRef(null);
+  const timer = useRef(null);
+  const latest = useRef(0);
 
-  /**
-   * Debounced search for nearby places.
-   * @param {number} lat - Latitude.
-   * @param {number} lng - Longitude.
-   * @param {string} type - Place type filter.
-   */
-  const searchNearby = useCallback((lat, lng, type = "restaurant") => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const results = await findNearbyPlaces(lat, lng, type);
-        setPlaces(results);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    }, DEBOUNCE_MS);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const searchNearby = useCallback((lat, lng, type) => {
+    clearTimeout(timer.current);
+    // An answer to an earlier search that comes in late is dropped.
+    const search = ++latest.current;
+    const ifLatest = (update) => search === latest.current && update();
+    setLoading(true);
+    setError(null);
+    timer.current = setTimeout(() => {
+      findNearbyPlaces(lat, lng, type)
+        .then((found) => ifLatest(() => setPlaces(found)))
+        .catch((err) => ifLatest(() => setError(err.message)))
+        .finally(() => ifLatest(() => setLoading(false)));
+    }, PAUSE_MS);
   }, []);
 
   return { places, loading, error, searchNearby };

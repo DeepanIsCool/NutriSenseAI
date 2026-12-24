@@ -1,0 +1,20 @@
+{
+  "rice": {"name": "Rice, cooked", "fdc_id": 168878, "kcal": 130.0, "protein_g": 2.69, "carbs_g": 28.17, "fat_g": 0.28, "allergens": []},
+  "dal": {"name": "Lentils, boiled", "fdc_id": 172421, "kcal": 116.0, "protein_g": 9.02, "carbs_g": 20.13, "fat_g": 0.38, "allergens": []},
+  "egg": {"name": "Egg, hard-boiled", "fdc_id": 173424, "kcal": 155.0, "protein_g": 12.58, "carbs_g": 1.12, "fat_g": 10.61, "allergens": ["egg"]},
+  "roti": {"name": "Roti", "fdc_id": 171844, "kcal": 297.0, "protein_g": 11.25, "carbs_g": 46.36, "fat_g": 7.45, "allergens": ["wheat"]},
+  "chickpeas": {"name": "Chickpeas, boiled", "fdc_id": 173757, "kcal": 164.0, "protein_g": 8.86, "carbs_g": 27.42, "fat_g": 2.59, "allergens": []},
+  "curd": {"name": "Curd (whole-milk yogurt)", "fdc_id": 171284, "kcal": 61.0, "protein_g": 3.47, "carbs_g": 4.66, "fat_g": 3.25, "allergens": ["milk"]},
+  "mustard_oil": {"name": "Mustard oil", "fdc_id": 172337, "kcal": 884.0, "protein_g": 0.0, "carbs_g": 0.0, "fat_g": 100.0, "allergens": ["mustard"]},
+  "ghee": {"name": "Ghee", "fdc_id": 171314, "kcal": 900.0, "protein_g": 0.0, "carbs_g": 0.0, "fat_g": 100.0, "allergens": ["milk"]},
+  "milk": {"name": "Milk, whole", "fdc_id": 171265, "kcal": 61.0, "protein_g": 3.15, "carbs_g": 4.8, "fat_g": 3.25, "allergens": ["milk"]},
+  "onion": {"name": "Onion, raw", "fdc_id": 170000, "kcal": 40.0, "protein_g": 1.1, "carbs_g": 9.34, "fat_g": 0.1, "allergens": []},
+  "banana": {"name": "Banana", "fdc_id": 173944, "kcal": 89.0, "protein_g": 1.09, "carbs_g": 22.84, "fat_g": 0.33, "allergens": []},
+  "peanuts": {"name": "Peanuts, raw", "fdc_id": 172430, "kcal": 567.0, "protein_g": 25.8, "carbs_g": 16.13, "fat_g": 49.24, "allergens": ["peanut"]},
+  "carp": {"name": "Carp, cooked", "fdc_id": 174185, "kcal": 162.0, "protein_g": 22.86, "carbs_g": 0.0, "fat_g": 7.17, "allergens": ["fish"]},
+  "potato": {"name": "Potato, boiled", "fdc_id": 170440, "kcal": 86.0, "protein_g": 1.71, "carbs_g": 20.01, "fat_g": 0.1, "allergens": []},
+  "rajma": {"name": "Kidney beans, boiled", "fdc_id": 175194, "kcal": 127.0, "protein_g": 8.67, "carbs_g": 22.8, "fat_g": 0.5, "allergens": []},
+  "chicken": {"name": "Chicken breast, roasted", "fdc_id": 171477, "kcal": 165.0, "protein_g": 31.02, "carbs_g": 0.0, "fat_g": 3.57, "allergens": []},
+  "spinach": {"name": "Spinach, boiled", "fdc_id": 168463, "kcal": 23.0, "protein_g": 2.97, "carbs_g": 3.75, "fat_g": 0.26, "allergens": []},
+  "sugar": {"name": "Sugar", "fdc_id": 169655, "kcal": 387.0, "protein_g": 0.0, "carbs_g": 99.98, "fat_g": 0.0, "allergens": []}
+}

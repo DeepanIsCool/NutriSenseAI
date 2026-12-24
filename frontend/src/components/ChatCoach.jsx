@@ -1,120 +1,79 @@
-/**
- * ChatCoach — conversational AI diet coach powered by Gemini Pro + ADK.
- * Maintains local message history. Backend has access to Firestore meal history.
- * @module components/ChatCoach
- */
+/** The coach: questions go to Gemini with the names of the last five meals. */
+import React, { useEffect, useRef, useState } from "react";
+import useCall from "../hooks/useCall";
+import { chatWithCoach } from "../utils/api";
+import ErrorLine from "./ErrorLine";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
-import { useGemini } from "../hooks/useGemini";
+/** Fixed in this version: there is no profile page to set them on. */
+const GOAL = "maintain weight";
+const RESTRICTIONS = "none";
 
-/**
- * ChatCoach component.
- * Provides a conversational interface to the AI diet coach.
- *
- * @param {{ userId: string, userGoal: string, dietaryRestrictions: string }} props
- * @returns {JSX.Element}
- */
-function ChatCoach({ userId, userGoal = "maintain weight", dietaryRestrictions = "none" }) {
-  const [messages, setMessages] = useState([
-    { role: "assistant", text: "Hi! I'm your NutriSense coach. Ask me anything about your diet." },
-  ]);
+export default function ChatCoach() {
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
-  const bottomRef = useRef(null);
-  const { chat, loading, error } = useGemini();
+  const [unanswered, setUnanswered] = useState(null);
+  const endRef = useRef(null);
+  const { run, loading, error } = useCall(chatWithCoach);
 
-  /** Scroll to the latest message on update. */
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (messages.length) endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages, loading]);
 
-  /** Send user message and append coach reply. */
-  const handleSend = useCallback(async () => {
-    const trimmed = input.trim().slice(0, 500);
-    if (!trimmed || !userId) return;
+  const ask = async (question) => {
+    setUnanswered(null);
+    const reply = await run(question, GOAL, RESTRICTIONS);
+    if (reply) setMessages((all) => [...all, { from: "coach", text: reply.reply, meals: reply.recent_meals_used }]);
+    else setUnanswered(question);
+  };
 
-    setMessages((prev) => [...prev, { role: "user", text: trimmed }]);
+  const send = (event) => {
+    event?.preventDefault();
+    const question = input.trim();
+    if (!question || loading) return;
+    setMessages((all) => [...all, { from: "you", text: question }]);
     setInput("");
-
-    const data = await chat(userId, trimmed, userGoal, dietaryRestrictions);
-    if (data) {
-      setMessages((prev) => [...prev, { role: "assistant", text: data.reply }]);
-    }
-  }, [input, userId, userGoal, dietaryRestrictions, chat]);
-
-  /** Allow Enter key to send (Shift+Enter for newline). */
-  const handleKeyDown = useCallback(
-    (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        handleSend();
-      }
-    },
-    [handleSend]
-  );
+    ask(question);
+  };
 
   return (
-    <section aria-labelledby="coach-heading" className="card">
-      <h2 id="coach-heading">💬 AI Diet Coach</h2>
-
-      <div
-        role="log"
-        aria-live="polite"
-        aria-label="Conversation with your AI diet coach"
-        className="chat-log"
-        style={{ maxHeight: "360px", overflowY: "auto", padding: "0.5rem" }}
-      >
-        {messages.map((msg, i) => (
-          <div
-            key={i}
-            className={`chat-bubble chat-${msg.role}`}
-            style={{
-              textAlign: msg.role === "user" ? "right" : "left",
-              margin: "0.4rem 0",
-            }}
-          >
-            <span className="bubble-text">{msg.text}</span>
+    <div className="coach">
+      <h1 tabIndex={-1}>Coach</h1>
+      <p>The answer takes your last five meals into account. The goal is set to maintain weight, with no restrictions.</p>
+      <div role="log" aria-label="Conversation with the coach" className="chat">
+        {messages.map((message, i) => (
+          <div key={i} className={`said said-${message.from}`}>
+            <span className="sr-only">{message.from === "you" ? "You: " : "Coach: "}</span>
+            <p>{message.text}</p>
+            {message.from === "coach" && (
+              <small>
+                {message.meals === 0
+                  ? "No meals to go by yet"
+                  : `Based on ${message.meals === 1 ? "your last meal" : `your last ${message.meals} meals`}`}
+              </small>
+            )}
           </div>
         ))}
-        {loading && (
-          <div aria-busy="true" className="chat-bubble chat-assistant">
-            <span className="bubble-text typing">Thinking…</span>
-          </div>
-        )}
-        <div ref={bottomRef} />
+        {loading && <p className="wait">Waiting for the answer…</p>}
+        <div ref={endRef} />
       </div>
-
-      {error && (
-        <p role="alert" className="error-msg">
-          {error}
-        </p>
-      )}
-
-      <div className="chat-input-row" style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
-        <label htmlFor="chat-input" className="sr-only">
-          Message your diet coach
+      <ErrorLine error={error} onRetry={unanswered ? () => ask(unanswered) : undefined} />
+      <form onSubmit={send}>
+        <label>
+          Your question
+          <textarea
+            rows={3}
+            value={input}
+            maxLength={500}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
+            }}
+          />
         </label>
-        <textarea
-          id="chat-input"
-          rows={2}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Ask about your diet…"
-          maxLength={500}
-          aria-label="Type your diet question here"
-          style={{ flex: 1, resize: "none", borderRadius: "6px", padding: "0.5rem" }}
-        />
-        <button
-          onClick={handleSend}
-          disabled={loading || !input.trim()}
-          aria-label="Send message to diet coach"
-          className="btn-primary"
-        >
-          Send
+        <button type="submit" className="main-action" disabled={loading || !input.trim()}>
+          Ask
         </button>
-      </div>
-    </section>
+      </form>
+    </div>
   );
 }
-
-export default ChatCoach;

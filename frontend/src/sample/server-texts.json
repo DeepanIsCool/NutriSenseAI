@@ -1,0 +1,26 @@
+{
+  "model": "gemini-3.6-flash",
+  "photo": "Analyse this food image. Return ONLY valid JSON with these exact keys: food_name (string), calories (int), protein_g (float), carbs_g (float), fat_g (float), allergens (list of strings), confidence (float 0-1). No markdown, no explanation.",
+  "coach": "User goal: maintain weight\nDietary restrictions: none\nRecent meals: {recent_meals}\nQuestion: What should I eat for dinner?\n\nGive specific, actionable nutrition advice in under 200 words. Reference the user's actual data. Do not give generic tips.",
+  "plan": "Create a 7-day meal plan for:\n- Daily calories: 2000 kcal\n- Cuisine: Indian\n- Weekly budget: $100.0\n- Restrictions: none\n\nReturn ONLY valid JSON: {\"days\": [{\"day\": 1, \"meals\": {\"breakfast\": {\"name\": \"\", \"calories\": 0}, \"lunch\": {\"name\": \"\", \"calories\": 0}, \"dinner\": {\"name\": \"\", \"calories\": 0}, \"snack\": {\"name\": \"\", \"calories\": 0}}}]} for all 7 days. No markdown.",
+  "places": {
+    "url": "https://places.googleapis.com/v1/places:searchNearby",
+    "fields": "places.id,places.displayName,places.formattedAddress,places.rating,places.location",
+    "body": {
+      "includedTypes": [
+        "restaurant"
+      ],
+      "maxResultCount": 10,
+      "rankPreference": "POPULARITY",
+      "locationRestriction": {
+        "circle": {
+          "center": {
+            "latitude": 22.57,
+            "longitude": 88.36
+          },
+          "radius": 2000
+        }
+      }
+    }
+  }
+}

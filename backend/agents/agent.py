@@ -8,11 +8,10 @@ Defines a multi-agent system:
 - planner_agent   : 7-day meal plan generation
 """
 
-import os
-
 from google.adk.agents import Agent
 
 from services.gemini import (
+    GEMINI_MODEL,
     analyze_food_image_tool,
     generate_meal_plan_tool,
     get_nutrition_advice_tool,
@@ -22,7 +21,7 @@ from services.firestore import (
     get_meal_history_tool,
     save_meal_plan_tool,
 )
-from services.maps import find_nearby_healthy_places_tool
+from services.maps import find_nearby_places_tool
 
 
 # ---------------------------------------------------------------------------
@@ -31,7 +30,7 @@ from services.maps import find_nearby_healthy_places_tool
 
 scan_agent = Agent(
     name="scan_agent",
-    model="gemini-2.0-flash",
+    model=GEMINI_MODEL,
     description="Identifies food from images and returns calorie + macro estimates.",
     instruction=(
         "You are a food recognition specialist. "
@@ -45,7 +44,7 @@ scan_agent = Agent(
 
 coach_agent = Agent(
     name="coach_agent",
-    model="gemini-2.0-flash",
+    model=GEMINI_MODEL,
     description="Provides personalised diet coaching based on user goals and history.",
     instruction=(
         "You are a certified nutrition coach. "
@@ -59,7 +58,7 @@ coach_agent = Agent(
 
 planner_agent = Agent(
     name="planner_agent",
-    model="gemini-2.0-flash",
+    model=GEMINI_MODEL,
     description="Generates a 7-day personalised meal plan.",
     instruction=(
         "You are a meal planning expert. "
@@ -73,15 +72,15 @@ planner_agent = Agent(
 
 places_agent = Agent(
     name="places_agent",
-    model="gemini-2.0-flash",
-    description="Finds healthy restaurants and grocery stores nearby.",
+    model=GEMINI_MODEL,
+    description="Finds restaurants, grocery stores and gyms nearby.",
     instruction=(
-        "You help users find healthy food options near them. "
-        "Use the places tool to search for healthy restaurants, "
+        "You help users find places to eat, shop for food or exercise near them. "
+        "Use the places tool to search for restaurants, "
         "grocery stores, or gyms. Format results as a clean list "
-        "with name, distance, and rating."
+        "with name, address, and rating."
     ),
-    tools=[find_nearby_healthy_places_tool],
+    tools=[find_nearby_places_tool],
 )
 
 # ---------------------------------------------------------------------------
@@ -90,7 +89,7 @@ places_agent = Agent(
 
 root_agent = Agent(
     name="nutrisense_root",
-    model="gemini-2.0-flash",
+    model=GEMINI_MODEL,
     description="NutriSense AI orchestrator — routes requests to specialist agents.",
     instruction=(
         "You are NutriSense AI, a food and health intelligence assistant. "
@@ -98,7 +97,7 @@ root_agent = Agent(
         "- Food photo analysis → scan_agent\n"
         "- Diet advice / coaching → coach_agent\n"
         "- Meal planning → planner_agent\n"
-        "- Nearby healthy places → places_agent\n"
+        "- Nearby places → places_agent\n"
         "Always be helpful, concise, and evidence-based."
     ),
     sub_agents=[scan_agent, coach_agent, planner_agent, places_agent],
