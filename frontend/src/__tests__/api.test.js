@@ -25,9 +25,10 @@ test("every call carries the sign-in token and none carries a user id", async ()
 });
 
 test("the week is asked for in the browser's own time zone", async () => {
+  const india = jest.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-330);
   await fetchWeek();
-  const offset = new URL(fetch.mock.calls[0][0]).searchParams.get("tz_offset_minutes");
-  expect(Number(offset)).toBe(-new Date().getTimezoneOffset());
+  india.mockRestore();
+  expect(new URL(fetch.mock.calls[0][0]).searchParams.get("tz_offset_minutes")).toBe("330");
 });
 
 test.each([
